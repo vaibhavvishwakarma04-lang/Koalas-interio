@@ -1,0 +1,62 @@
+name: Build Koalas Interio APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="KoalasInterio_Connected_Business_App_v0_2.zip"
+
+          if [[ ! -f "$ZIP_FILE" ]]; then
+            echo "::error::Expected project archive '$ZIP_FILE' was not found in the repository root."
+            echo "Commit the ZIP to the repository root or update ZIP_FILE in this workflow."
+            exit 1
+          fi
+
+          unzip -o "$ZIP_FILE" -d .
+
+          if [[ ! -d "KoalasInterioAndroid" ]]; then
+            echo "::error::The archive did not create the expected KoalasInterioAndroid directory."
+            echo "Check the ZIP's internal folder structure and update the build path if needed."
+            exit 1
+          fi
+
+      - name: Build debug APK
+        working-directory: KoalasInterioAndroid
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ ! -f "gradlew" ]]; then
+            echo "::error::Gradle wrapper (gradlew) is missing from KoalasInterioAndroid."
+            echo "Include the Gradle wrapper files in the Android project, then rerun the workflow."
+            exit 1
+          fi
+
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KoalasInterio-Debug-APK
+          path: KoalasInterioAndroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
